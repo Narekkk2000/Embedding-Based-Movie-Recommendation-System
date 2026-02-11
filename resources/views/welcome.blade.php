@@ -8,7 +8,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.ts'])
 </head>
 <body>
-<div id="app"></div>  <!-- Vue mounts here -->
+<div id="app" class="h-screen"></div>  <!-- Vue mounts here -->
 
 <!-- Or mount in a specific section -->
 <!-- <div id="app"> ... content ... </div> -->

@@ -17,5 +17,6 @@ Route::prefix('auth')->group(function () {
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', [AuthController::class, 'user']);
     Route::post('/ai/chat', [AiController::class, 'process']);
+    Route::post('/ai/upload', [AiController::class, 'upload']);
 });
 

@@ -11,14 +11,13 @@ return new class extends Migration
     {
         Schema::create('documents', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('user_id')->constrained()->onDelete('cascade');
             $table->text('content');
             $table->timestamps();
         });
 
-        // Add vector column
         DB::statement('ALTER TABLE documents ADD COLUMN embedding vector(1536)');
 
-        // Create HNSW index for cosine similarity
         DB::statement('
             CREATE INDEX documents_embedding_idx
             ON documents

@@ -9,13 +9,24 @@ export const getCsrfTokenFromCookie = (): string | null => {
 };
 
 
-export const buildHeaders = (csrfToken: string | null ):HeadersInit => {
+export const buildHeaders = (
+    csrfToken: string | null,
+    body?: BodyInit | null
+): HeadersInit => {
+
     const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-        'Accept': 'application/json',
+        Accept: 'application/json',
     };
+
+    // ✅ Only set JSON header if NOT FormData
+    if (!(body instanceof FormData)) {
+        headers["Content-Type"] = "application/json";
+    }
+
     if (csrfToken) {
         headers["X-XSRF-TOKEN"] = csrfToken;
     }
+
     return headers;
-}
+};
+

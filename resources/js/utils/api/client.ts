@@ -8,16 +8,14 @@ export interface ApiClientOptions extends RequestInit {
 
 export const apiClient = async (url: string, options: ApiClientOptions = {}) => {
     const csrfToken = getCsrfTokenFromCookie();
-    const headers = buildHeaders(csrfToken);
 
-    // Build full URL
+    const headers = buildHeaders(csrfToken, options.body ?? null);
+
     let fullUrl: string;
 
     if (url.startsWith('/sanctum')) {
-        // Sanctum routes are NOT under /api
         fullUrl = `${API_URL}${url}`;
     } else {
-        // All other routes are under /api
         fullUrl = `${API_URL}/api${url.startsWith('/') ? url : `/${url}`}`;
     }
 
