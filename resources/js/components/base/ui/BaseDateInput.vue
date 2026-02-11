@@ -23,7 +23,7 @@ const onInput = (event: Event) => {
   <div class="w-full flex flex-col gap-1">
     <label
         v-if="label"
-        class="text-lg text-gray-600"
+        class="text-lg font-poppins text-gray-600"
     >
       {{ label }}
     </label>
@@ -36,6 +36,7 @@ const onInput = (event: Event) => {
         :max="max"
         :disabled="disabled"
         class="
+        font-poppins
         w-full
         h-11
         rounded-md

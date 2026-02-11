@@ -28,7 +28,7 @@ const value = computed({
 
 // Compute classes based on variant and error
 const inputClasses = computed(() => {
-  const base = 'w-full text-xl rounded-md border px-3 py-2 transition-all duration-300 outline-none focus:px-5 disabled:bg-gray-100';
+  const base = 'w-full font-poppins text-xl rounded-md border px-3 py-2 transition-all duration-300 outline-none focus:px-5 disabled:bg-gray-100';
   const borderColor = props.error
       ? 'border-red-500'
       : props.variant === 'primary'
