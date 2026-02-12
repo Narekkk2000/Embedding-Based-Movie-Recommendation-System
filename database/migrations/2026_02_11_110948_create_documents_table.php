@@ -16,7 +16,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        DB::statement('ALTER TABLE documents ADD COLUMN embedding vector(1536)');
+        DB::statement('ALTER TABLE documents ADD COLUMN embedding vector(1024)');
 
         DB::statement('
             CREATE INDEX documents_embedding_idx

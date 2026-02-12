@@ -4,26 +4,42 @@ namespace App\Http\Controllers\Ai;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use App\Ai\Services\DocumentAiService;
+use App\Ai\Services\DocumentService;
+use App\Jobs\ProcessPdfDocument;
+use Laravel\Ai\Exceptions\FailoverableException;
 
 class AiController extends Controller
 {
-    public function upload(Request $request, DocumentAiService $service)
+    /**
+     * @throws FailoverableException
+     */
+    public function upload(Request $request)
     {
         $request->validate([
-            'file' => ['required', 'file', 'mimes:pdf', 'max:10240'], // 10MB max
+            'file' => ['required', 'file', 'mimes:pdf', 'max:51200'],
         ]);
 
-        return response()->json($service->uploadAndIndex($request->file('file')));
+        $path = $request->file('file')->store('temp-pdfs');
+        $fullPath = storage_path('app/private/' . $path); // ← Add 'private/'
+
+        if (!file_exists($fullPath)) {
+            return response()->json(['error' => 'File save failed'], 500);
+        }
+
+        ProcessPdfDocument::dispatch($fullPath, auth()->id());
+
+        return response()->json([
+            'message' => 'PDF uploaded! Processing in background.'
+        ]);
     }
 
-    public function process(Request $request, DocumentAiService $service)
+    public function chat(Request $request, DocumentService $service)
     {
         $request->validate([
-            'prompt' => ['required', 'string'],
+            'prompt' => ['required', 'string', 'min:5', 'max:100'],
         ]);
 
-        $answer = $service->query($request->prompt);
+        $answer = $service->semanticSearch($request->prompt, auth()->id());
 
         return response()->json(['answer' => $answer]);
     }

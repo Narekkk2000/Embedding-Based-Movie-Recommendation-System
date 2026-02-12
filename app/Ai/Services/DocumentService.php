@@ -2,67 +2,57 @@
 
 namespace App\Ai\Services;
 
-use App\Models\Document;
+use App\Ai\Services\Support\PdfProcessor;
+use App\Ai\Repositories\DocumentRepository;
+use App\Contracts\IDocumentRepository;
 use Illuminate\Http\UploadedFile;
-use Laravel\Ai\Embeddings;
+use Illuminate\Database\Eloquent\Collection;
+use App\Ai\Agents\DocumentAnswerer;
 use Laravel\Ai\Exceptions\FailoverableException;
-use Laravel\Ai\Facades\Ai;
-use Spatie\PdfToText\Pdf;
-
 
 class DocumentService
 {
+    private const LLM_PROVIDER = 'groq';
+
+    public function __construct(
+        private readonly PdfProcessor $pdfProcessor,
+        private readonly IDocumentRepository $repository,
+        private readonly EmbeddingService $embeddingService
+    ) {
+    }
+
     /**
      * @throws FailoverableException
      */
-    public function indexPdf(UploadedFile $file): void
+    public function indexPdf(UploadedFile $file, int $userId): void
     {
-        $path = $file->getRealPath();
-        $text = Pdf::getText($path);
+        $chunks = $this->pdfProcessor->extractAndChunk($file);
+        $embeddings = $this->embeddingService->generateForTexts($chunks);
 
-        if (empty($text)) {
-            throw new \Exception('No text extracted from PDF.');
-        }
-
-        $chunks = $this->chunkText($text, 1500);
-
-        foreach ($chunks as $chunk) {
-            $response = Embeddings::for([$chunk])->generate();
-
-            $embedding = $response->embeddings[0];
-
-            Document::create([
-                'user_id'   => auth()->id(),
-                'content'   => $chunk,
-                'embedding' => $this->formatEmbedding($embedding),
-            ]);
-        }
+        $this->repository->storeMany($userId, $chunks, $embeddings);
     }
 
-    protected function chunkText(string $text, int $maxChars = 1500): array
+    public function semanticSearch(string $question, int $userId): string
     {
-        $chunks = [];
-        $paragraphs = preg_split('/\n{2,}/', $text); // Split by paragraphs
-        $currentChunk = '';
+        $queryEmbedding = $this->embeddingService->generateForSingle($question);
+        $documents = $this->repository->findSimilarForUser($queryEmbedding, $userId);
 
-        foreach ($paragraphs as $paragraph) {
-            if (strlen($currentChunk) + strlen($paragraph) > $maxChars) {
-                $chunks[] = $currentChunk;
-                $currentChunk = $paragraph;
-            } else {
-                $currentChunk .= "\n\n" . $paragraph;
-            }
+        if ($documents->isEmpty()) {
+            return "I couldn't find any relevant information in your documents to answer that question.";
         }
 
-        if ($currentChunk) {
-            $chunks[] = $currentChunk;
-        }
-
-        return $chunks;
+        return $this->generateAnswer($question, $documents);
     }
 
-    public static function formatEmbedding(array $embedding): string
+    private function generateAnswer(string $question, Collection $documents): string
     {
-        return '[' . implode(',', $embedding) . ']';
+        $context = $documents->pluck('content')->implode("\n\n---\n\n");
+
+        $response = DocumentAnswerer::make(
+            context: $context,
+            question: $question
+        )->prompt($question, provider: self::LLM_PROVIDER);
+
+        return (string) $response;
     }
 }
