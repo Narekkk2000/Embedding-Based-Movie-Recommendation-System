@@ -3,44 +3,41 @@
 namespace App\Http\Controllers\Ai;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Ai\Services\DocumentService;
-use App\Jobs\ProcessPdfDocument;
+use App\Http\Requests\UserPreferencesRequest;
+use App\Ai\Agents\MovieRecommenderAgent;
+use App\Ai\Services\MovieService;
+use Illuminate\Http\JsonResponse;
 use Laravel\Ai\Exceptions\FailoverableException;
+use App\Ai\Helpers\MovieHelpers;
 
 class AiController extends Controller
 {
     /**
      * @throws FailoverableException
      */
-    public function upload(Request $request)
+    public function getUserMoviePreferences(UserPreferencesRequest $request, MovieService $service): JsonResponse
     {
-        $request->validate([
-            'file' => ['required', 'file', 'mimes:pdf', 'max:51200'],
-        ]);
+        $validated = $request->validated();
 
-        $path = $request->file('file')->store('temp-pdfs');
-        $fullPath = storage_path('app/private/' . $path); // ← Add 'private/'
+        $response = MovieRecommenderAgent::make()
+            ->prompt(
+                prompt: $validated['prompt'],
+                provider: 'groq'
+            );
 
-        if (!file_exists($fullPath)) {
-            return response()->json(['error' => 'File save failed'], 500);
+        // Extract the first element if it's a nested array
+        $preferences = $response['preferences'];
+        if (isset($preferences[0]) && is_array($preferences[0])) {
+            $preferences = $preferences[0];
         }
 
-        ProcessPdfDocument::dispatch($fullPath, auth()->id());
+        $recommendedMovies = $service->recommendByPreferences($preferences);
+        $modelFriendlyData = MovieHelpers::formatData($validated['prompt'], $preferences, $recommendedMovies);
+
 
         return response()->json([
-            'message' => 'PDF uploaded! Processing in background.'
+            'preferences' => $preferences,
+            'recommendedMovies' => $recommendedMovies
         ]);
-    }
-
-    public function chat(Request $request, DocumentService $service)
-    {
-        $request->validate([
-            'prompt' => ['required', 'string', 'min:5', 'max:100'],
-        ]);
-
-        $answer = $service->semanticSearch($request->prompt, auth()->id());
-
-        return response()->json(['answer' => $answer]);
     }
 }

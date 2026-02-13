@@ -24,7 +24,7 @@ const sendPrompt = async () => {
     aiResponse.value = ''
 
     try {
-        const res = await apiClient('/ai/chat', {
+        const res = await apiClient('/movie-chat', {
             method: 'POST',
             body: JSON.stringify({
                 prompt: prompt.value,
